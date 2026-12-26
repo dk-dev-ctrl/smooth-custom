@@ -325,6 +325,9 @@ impl Glass {
     pub fn visible(&self) -> bool {
         self.visible.get()
     }
+    pub fn set_shadow_visible(&self, visible: bool) -> Result<()> {
+        self.shadow.SetIsVisible(visible)
+    }
     pub fn show(&self) -> Result<()> {
         self.visible.set(true);
         self.fade_until.set(None);
@@ -373,13 +376,20 @@ impl Glass {
         zoom(&self.root, Some(0.93), 1.0, time)
     }
     pub fn pop_out(&self, time: Duration) -> Result<()> {
+        self.fade_out(time)?;
+        if self.leaving() {
+            zoom(&self.root, None, 0.96, time)?;
+        }
+        Ok(())
+    }
+    /// Fade away while a carrier handles the movement.
+    pub fn fade_out(&self, time: Duration) -> Result<()> {
         if time.is_zero() || !self.visible() {
             return self.hide();
         }
         self.visible.set(false);
         self.fade_until.set(Some(Instant::now() + time));
-        fade(&self.root, None, 0.0, time, Duration::ZERO)?;
-        zoom(&self.root, None, 0.96, time)
+        fade(&self.root, None, 0.0, time, Duration::ZERO)
     }
     /// On its way out, but still to be seen.
     pub fn leaving(&self) -> bool {

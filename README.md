@@ -2,6 +2,19 @@
 <h1 align="center">Smooth</h1>
 <p align="center">A shell for Windows 11: a floating bar of glass islands, and one pill that grows into whatever you need.</p>
 
+## Custom layout
+
+This fork modifies [Smooth 0.5.0](https://github.com/fursonek/smooth/tree/v0.5.0).
+The layout changes were made on 2026-12-26.
+
+- In **Settings → Bar**, enable **Split bar** for a slim handle at the top. Click it
+  to show or hide Clock & Status and Media. Start and the app dock stay at the bottom.
+- Enable **Reveal dock on hover** to replace the dock with a bottom handle until
+  the pointer hovers over it. Maximized windows can use the full screen height.
+
+Build this fork from source using the instructions below. The original project
+and this fork are licensed under the [GNU GPL v3](LICENSE).
+
 ![Dark theme: quick settings, home panel and Start above the bar](docs/images/dark.jpg)
 
 Smooth takes the place of the taskbar, the Start menu, Alt+Tab and the quick settings. It is one native program

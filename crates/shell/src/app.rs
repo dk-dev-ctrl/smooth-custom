@@ -1215,7 +1215,7 @@ impl App {
     fn reserve(&mut self) {
         let c = &self.st.cfg;
         wins::FOLLOW.store(c.bar.hide == Hide::Covered, Relaxed);
-        let on = c.bar.reserve_space && c.bar.hide == Hide::Never && c.general.replace_taskbar && !self.run.trial;
+        let on = c.bar.reserve_space && !(c.bar.split && c.bar.dock_hover) && c.bar.hide == Hide::Never && c.general.replace_taskbar && !self.run.trial;
         for s in &mut self.screens {
             s.reserve(&self.st, on);
         }
@@ -1347,6 +1347,24 @@ impl App {
                 self.after(Tick::Look, 400);
             }
         }
+        if self.st.cfg.bar.split && self.st.cfg.bar.dock_hover {
+            let (x, y) = self.pointer();
+            let drag = !matches!(self.grab, crate::input::Grab::None);
+            let mut keep = false;
+            for s in self.screens.iter_mut().filter(|s| s.dock_open) {
+                let (px, py) = s.point(x - s.m.x, y - s.m.y);
+                let menu = self.shown.menu.as_ref().is_some_and(|p| p.monitor == s.m.id && p.from.y >= s.ctx.h / 2.0);
+                let open = !covered.contains(&s.m.id) && (drag || menu || s.near_dock(px, py));
+                if !open {
+                    s.dock_open = false;
+                    self.dirty |= topic::VIEW;
+                }
+                keep |= open;
+            }
+            if keep {
+                self.after(Tick::Look, 220);
+            }
+        }
         self.covered = covered;
         self.aside();
     }
@@ -1408,7 +1426,7 @@ impl App {
     /// How far the pointer is from the edge the bar is at, if it is on that screen.
     pub fn depth(&self, s: &Overlay) -> Option<i32> {
         let (x, y) = self.pointer();
-        (util::monitor_at(x, y) == s.m.id).then_some(if self.st.cfg.bar.edge == Edge::Bottom { s.m.y + s.m.h - y } else { y - s.m.y })
+        (util::monitor_at(x, y) == s.m.id).then_some(if crate::layout::dock_edge(&self.st) == Edge::Bottom { s.m.y + s.m.h - y } else { y - s.m.y })
     }
     /// Where along the bar the pointer is, if it is on that screen.
     fn along(&self, s: &Overlay) -> Option<f32> {
@@ -1462,6 +1480,28 @@ impl App {
         self.screens.iter().find(|s| s.m.id == id)
     }
 
+    pub fn reveal_dock(&mut self, monitor: isize) {
+        if let Some(screen) = self.screens.iter_mut().find(|s| s.m.id == monitor && !s.dock_open) {
+            screen.dock_open = true;
+            self.dirty |= topic::VIEW;
+            self.after(Tick::Look, 360);
+        }
+    }
+
+    pub fn toggle_top_islands(&mut self, monitor: isize) {
+        let panel = self.shown.panel.as_ref().is_some_and(|p| {
+            p.monitor == monitor && p.what != What::Start && (crate::overlay::panel_owner(&p.what).is_some() || p.what == What::Weather)
+        });
+        if let Some(screen) = self.screens.iter_mut().find(|s| s.m.id == monitor) {
+            screen.top_open = !screen.top_open && !panel;
+            if panel {
+                self.close(false);
+            }
+            self.shown.tip = None;
+            self.dirty |= topic::VIEW;
+        }
+    }
+
     /// Open a panel. `from`: what it belongs to; found out when not given.
     pub fn open(&mut self, what: What, monitor: Option<isize>, from: Option<Rect>) {
         self.clear_tray_menu();
@@ -1475,18 +1515,19 @@ impl App {
         let island = match &what {
             What::Widget(i) => *i,
             What::Weather | What::Quick(_) => Island::Status,
-            What::Start if self.st.cfg.bar.floating_panels => Island::Apps,
+            What::Start if self.st.cfg.bar.floating_panels || self.st.cfg.bar.split => Island::Apps,
             What::Windows(_) => Island::Apps,
             _ => Island::Pill,
         };
         let from = from.or_else(|| {
             let s = self.screen(monitor)?;
+            let handle = if island == Island::Apps { Slot::DockHandle } else { Slot::Handle };
             if !self.st.cfg.bar.floating_panels || crate::overlay::panel_owner(&what).is_none() {
-                return s.island(island).or_else(|| s.island(Island::Pill));
+                return s.island(island).or_else(|| s.surface(handle).map(|h| h.rect)).or_else(|| s.island(Island::Pill));
             }
             // Keyboard shortcuts and deeper Quick settings pages use the same button as a click.
             let target = if matches!(what, What::Quick(_)) { &What::Quick(Quick::Main) } else { &what };
-            let bar = s.surface(Slot::Bar(island)).or_else(|| s.surface(Slot::Bar(Island::Pill)))?;
+            let bar = s.surface(Slot::Bar(island)).or_else(|| s.surface(handle)).or_else(|| s.surface(Slot::Bar(Island::Pill)))?;
             let button = bar.page.out.spots.iter().find(|b| matches!(&b.act, Act::Toggle(w) if w == target));
             Some(button.map_or(bar.rect, |b| b.r.offset(bar.rect.x, bar.rect.y)))
         });
@@ -1939,7 +1980,7 @@ impl App {
             }
             self.after(Tick::Restyle, 25);
         }
-        if was.general.size != now.general.size || was.bar.edge != now.bar.edge || was.bar.all_screens != now.bar.all_screens {
+        if was.general.size != now.general.size || was.bar.edge != now.bar.edge || was.bar.split != now.bar.split || was.bar.dock_hover != now.bar.dock_hover || was.bar.all_screens != now.bar.all_screens {
             let open = self.shown.panel.clone();
             self.start_over();
             // Stay in the settings while trying things out.

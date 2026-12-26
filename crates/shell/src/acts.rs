@@ -32,6 +32,8 @@ impl App {
         }
         match a {
             Act::None | Act::Slide(_) => {}
+            Act::ToggleIslands => self.toggle_top_islands(at.monitor),
+            Act::RevealDock => self.reveal_dock(at.monitor),
             Act::Open(What::Menu(m)) => {
                 // A menu of the bar has nothing to do with the panel that is open next to it.
                 if matches!(at.slot, Slot::Bar(i) if self.panel().is_some_and(|p| grows_from(&self.st, p) != Some(i))) {

@@ -24,6 +24,8 @@ use std::time::{Duration, Instant};
 #[derive(Clone, Debug, PartialEq)]
 pub enum What {
     Island(Island),
+    IslandHandle(bool),
+    DockHandle,
     Home,
     Start,
     Code,
@@ -142,6 +144,8 @@ pub type Change = Rc<dyn Fn(&mut Config)>;
 #[derive(Clone)]
 pub enum Act {
     None,
+    ToggleIslands,
+    RevealDock,
     Open(What),
     Toggle(What),
     Close,

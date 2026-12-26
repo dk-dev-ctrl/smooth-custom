@@ -225,7 +225,12 @@ fn rows(l: &mut List, p: Page) {
         }
         Page::Bar => {
             l.section(tr("Position"));
-            l.pick(tr("Place on the screen"), "", picks!(cfg.bar.edge, bar.edge; tr("Bottom") => Edge::Bottom, tr("Top") => Edge::Top));
+            l.toggle(tr("Split bar"), tr("Status and media at the top, apps at the bottom"), cfg.bar.split, |c| c.bar.split ^= true);
+            if cfg.bar.split {
+                l.toggle(tr("Reveal dock on hover"), "", cfg.bar.dock_hover, |c| c.bar.dock_hover ^= true);
+            } else {
+                l.pick(tr("Place on the screen"), "", picks!(cfg.bar.edge, bar.edge; tr("Bottom") => Edge::Bottom, tr("Top") => Edge::Top));
+            }
             l.toggle(tr("On every screen"), "", cfg.bar.all_screens, |c| c.bar.all_screens ^= true);
             if cfg.bar.all_screens {
                 l.pick(

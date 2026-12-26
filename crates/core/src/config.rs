@@ -170,6 +170,10 @@ pub struct Look {
 #[serde(default)]
 pub struct Bar {
     pub edge: Edge,
+    /// Put status and media behind a handle at the top, with the app dock below.
+    pub split: bool,
+    /// In the split layout, keep the app dock behind a hover handle.
+    pub dock_hover: bool,
     pub order: Vec<Island>,
     pub all_screens: bool,
     /// Only with a bar on every screen.
@@ -324,6 +328,8 @@ impl Default for Bar {
         use Island::*;
         Self {
             edge: Edge::Bottom,
+            split: false,
+            dock_hover: false,
             order: vec![Disk, Memory, Cpu, Status, Pill, Apps, Ai],
             all_screens: true,
             apps_on: AppsOn::Everywhere,
